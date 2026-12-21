@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cricket Live Score</title>
+<meta name="description" content="Ball-by-ball live scoring for tape-ball cricket matches — runs, wickets, overs, run rate, target and result.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#07130c; --panel:#0d2016; --panel2:#11291c; --line:#1f4030;
+    --green:#22c55e; --green2:#16a34a; --lime:#a3e635; --gold:#fbbf24;
+    --text:#f0fdf4; --muted:#9db8a8; --red:#ef4444; --blue:#38bdf8;
+    --radius:16px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  body{
+    font-family:'Inter',system-ui,sans-serif; color:var(--text); min-height:100vh;
+    background:
+      radial-gradient(900px 420px at 50% -120px, rgba(163,230,53,.20), transparent 60%),
+      radial-gradient(700px 500px at 85% 0%, rgba(34,197,94,.14), transparent 60%),
+      radial-gradient(700px 500px at 10% 10%, rgba(56,189,248,.10), transparent 60%),
+      linear-gradient(180deg,#0a1f13 0%, var(--bg) 45%, #04100a 100%);
+    padding:16px 12px 40px;
+  }
+  .wrap{max-width:760px; margin:0 auto;}
+  header{text-align:center; padding:10px 0 16px;}
+  .badge{display:inline-block; font-size:11px; letter-spacing:.22em; font-weight:700; color:var(--lime);
+    border:1px solid var(--line); border-radius:999px; padding:5px 12px; background:rgba(34,197,94,.08);}
+  h1{font-family:'Barlow Condensed',sans-serif; font-size:clamp(34px,8vw,52px); line-height:1.02;
+    letter-spacing:.01em; text-transform:uppercase; margin-top:10px;}
+  h1 span{color:var(--lime);}
+  .sub{color:var(--muted); font-size:14px; margin-top:6px;}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
+    border-radius:var(--radius); padding:16px; margin-bottom:14px; box-shadow:0 14px 34px rgba(0,0,0,.35);}
+  .card h2{font-family:'Barlow Condensed',sans-serif; font-size:22px; letter-spacing:.04em;
+    text-transform:uppercase; color:var(--lime); margin-bottom:12px;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  @media(max-width:520px){.grid2{grid-template-columns:1fr;}}
+  label{display:block; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:5px;}
+  input,select{width:100%; background:#08170f; color:var(--text); border:1px solid var(--line);
+    border-radius:10px; padding:11px 12px; font-size:16px; font-family:inherit; outline:none;}
+  input:focus,select:focus{border-color:var(--green);}
+  .field{margin-bottom:10px;}
+  button{font-family:inherit; cursor:pointer; border:none; border-radius:12px; font-weight:700;
+    transition:transform .06s ease, filter .15s ease;}
+  button:active{transform:scale(.97);}
+  button:disabled{opacity:.35; cursor:not-allowed;}
+  .btn-main{width:100%; padding:14px; font-size:17px; color:#04140a;
+    background:linear-gradient(180deg,var(--lime),var(--green)); box-shadow:0 8px 22px rgba(34,197,94,.35);}
+  .btn-main:hover{filter:brightness(1.07);}
+  .hidden{display:none !important;}
+
+  /* Scoreboard */
+  .scoreboard{position:relative; overflow:hidden; text-align:center; padding:20px 16px 16px;
+    background:
+      radial-gradient(560px 220px at 50% -70px, rgba(163,230,53,.22), transparent 65%),
+      linear-gradient(180deg,#123322,#0a1f13);
+    border:1px solid #26543c;}
+  .innings-tag{font-size:12px; letter-spacing:.2em; font-weight:700; color:var(--gold); text-transform:uppercase;}
+  .batting-team{font-family:'Barlow Condensed',sans-serif; font-size:clamp(26px,6vw,36px);
+    text-transform:uppercase; letter-spacing:.03em; margin-top:2px;}
+  .big-score{font-family:'Barlow Condensed',sans-serif; font-weight:700; line-height:.95;
+    font-size:clamp(76px,20vw,128px); text-shadow:0 6px 30px rgba(163,230,53,.25);}
+  .big-score small{font-size:.42em; color:var(--muted); font-weight:600;}
+  .score-meta{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:8px;}
+  .pill{background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:999px;
+    padding:6px 13px; font-size:14px; font-weight:600;}
+  .pill b{color:var(--lime);}
+  .pill.target b{color:var(--gold);}
+  .need{margin-top:10px; font-size:15px; color:var(--gold); font-weight:600;}
+
+  table{width:100%; border-collapse:collapse; font-size:15px;}
+  th{font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted);
+    text-align:right; padding:6px 4px; border-bottom:1px solid var(--line);}
+  th:first-child{text-align:left;}
+  td{padding:8px 4px; text-align:right; border-bottom:1px solid rgba(31,64,48,.55); font-variant-numeric:tabular-nums;}
+  td:first-child{text-align:left; font-weight:600;}
+  .striker-dot{color:var(--lime); font-weight:800;}
+  .out-row td{color:var(--muted); font-weight:400;}
+  .name-edit{background:transparent; border:none; border-bottom:1px dashed var(--line); border-radius:0;
+    padding:2px 0; font-size:15px; font-weight:600; width:min(180px,44vw);}
+  .name-edit:focus{border-bottom-color:var(--green);}
+
+  .over-chips{display:flex; flex-wrap:wrap; gap:7px; align-items:center; min-height:38px;}
+  .chip{min-width:38px; height:38px; padding:0 8px; border-radius:999px; display:inline-flex;
+    align-items:center; justify-content:center; font-weight:800; font-size:15px;
+    background:#173626; border:1px solid var(--line); color:var(--text);}
+  .chip.four{background:var(--green2); border-color:var(--green); color:#fff;}
+  .chip.six{background:var(--gold); border-color:var(--gold); color:#231a02;}
+  .chip.wicket{background:var(--red); border-color:var(--red); color:#fff;}
+  .chip.extra{background:#0c2a3a; border-color:#155e75; color:var(--blue); font-size:13px;}
+  .over-label{font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:700; margin-right:2px;}
+
+  /* Scoring pad */
+  .pad{display:grid; grid-template-columns:repeat(4,1fr); gap:10px;}
+  .pad button{padding:18px 0; font-size:24px; font-family:'Barlow Condensed',sans-serif; letter-spacing:.03em;
+    background:linear-gradient(180deg,#1a3d29,#122c1e); color:var(--text); border:1px solid var(--line);}
+  .pad button:hover{filter:brightness(1.18);}
+  .pad .b-four{background:linear-gradient(180deg,#22c55e,#15803d); color:#fff;}
+  .pad .b-six{background:linear-gradient(180deg,#fbbf24,#d97706); color:#231a02;}
+  .pad .b-wicket{background:linear-gradient(180deg,#ef4444,#b91c1c); color:#fff;}
+  .pad .b-extra{font-size:19px; background:linear-gradient(180deg,#123a4d,#0c2a3a); color:var(--blue);}
+  .controls{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:12px;}
+  @media(max-width:520px){.controls{grid-template-columns:1fr;}}
+  .controls button{padding:13px 8px; font-size:15px; background:#0d2016; color:var(--text); border:1px solid var(--line);}
+  .controls button:hover{border-color:var(--green);}
+  .controls .danger{color:#fca5a5;}
+
+  .result{text-align:center; padding:26px 16px;
+    background:radial-gradient(520px 220px at 50% -60px, rgba(251,191,36,.28), transparent 65%),
+      linear-gradient(180deg,#1c2f16,#0d2016); border:1px solid #4d5a1f;}
+  .result .trophy{font-size:15px; letter-spacing:.24em; color:var(--gold); font-weight:800; text-transform:uppercase;}
+  .result .winner{font-family:'Barlow Condensed',sans-serif; font-size:clamp(34px,9vw,54px);
+    text-transform:uppercase; line-height:1.05; margin:6px 0 2px;}
+  .result .margin{font-size:18px; color:var(--lime); font-weight:700;}
+  .result .summary{color:var(--muted); margin-top:10px; font-size:15px; line-height:1.55;}
+
+  .log{max-height:220px; overflow:auto; font-size:14px; line-height:1.7; color:var(--muted);}
+  .log b{color:var(--text);}
+
+  /* Tournament stats */
+  .btn-secondary{width:100%; padding:13px; font-size:16px; margin-top:10px;
+    background:#0d2016; color:var(--lime); border:1px solid var(--line);}
+  .btn-secondary:hover{border-color:var(--green);}
+  .btn-secondary:disabled{color:var(--muted);}
+  .result .btn-secondary{max-width:420px; margin-left:auto; margin-right:auto; display:block;}
+  .highlights{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:16px;}
+  @media(min-width:560px){.highlights{grid-template-columns:repeat(4,1fr);}}
+  .hl{background:linear-gradient(180deg,#173626,#0d2016); border:1px solid var(--line);
+    border-radius:12px; padding:12px 10px; text-align:center;}
+  .hl .hl-label{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); font-weight:800;}
+  .hl .hl-name{font-family:'Barlow Condensed',sans-serif; font-size:24px; text-transform:uppercase;
+    line-height:1.1; margin-top:4px; overflow-wrap:anywhere;}
+  .hl .hl-value{color:var(--lime); font-weight:700; font-size:15px; margin-top:2px;}
+  .table-wrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  .table-wrap table{min-width:520px;}
+  .rank-badge{display:inline-block; min-width:24px; text-align:center; border-radius:999px;
+    background:rgba(163,230,53,.14); color:var(--lime); font-weight:800; font-size:13px;
+    padding:2px 7px; margin-right:7px;}
+  .empty-note{color:var(--muted); font-size:15px; line-height:1.6; text-align:center; padding:8px 0;}
+  .tourn-meta{color:var(--muted); font-size:14px; margin-bottom:12px;}
+  footer{text-align:center; color:var(--muted); font-size:13px; padding-top:6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge">Cricket Live Score</span>
+    <h1>Cricket <span>Score</span> App</h1>
+    <p class="sub">Ball-by-ball scoring for street &amp; tape-ball matches.</p>
+  </header>
+
+  <!-- SETUP -->
+  <section class="card" id="setupCard">
+    <h2>Match Setup</h2>
+    <div class="grid2">
+      <div class="field"><label for="teamA">Team A</label>
+        <input id="teamA" value="Badaber Kings" maxlength="30"></div>
+      <div class="field"><label for="teamB">Team B</label>
+        <input id="teamB" value="Peshawar Panthers" maxlength="30"></div>
+      <div class="field"><label for="oversInput">Overs per innings (1–20)</label>
+        <input id="oversInput" type="number" min="1" max="20" value="6"></div>
+      <div class="field"><label for="tossSelect">Toss winner (optional)</label>
+        <select id="tossSelect">
+          <option value="">Skip toss</option>
+          <option value="0">Team A</option>
+          <option value="1">Team B</option>
+        </select></div>
+      <div class="field"><label for="batFirstSelect">Batting first</label>
+        <select id="batFirstSelect">
+          <option value="0">Team A</option>
+          <option value="1">Team B</option>
+        </select></div>
+    </div>
+    <button class="btn-main" id="startBtn">Start Match</button>
+    <button class="btn-secondary" id="viewTournBtnSetup">🏆 View Tournament Stats</button>
+  </section>
+
+  <!-- RESULT -->
+  <section class="card result hidden" id="resultCard">
+    <div class="trophy">Match Result</div>
+    <div class="winner" id="resultWinner"></div>
+    <div class="margin" id="resultMargin"></div>
+    <div class="summary" id="resultSummary"></div>
+    <button class="btn-secondary" id="saveTournBtn">🏆 Save Match to Tournament</button>
+    <button class="btn-secondary" id="viewTournBtnResult">View Tournament Stats</button>
+  </section>
+
+  <!-- SCOREBOARD -->
+  <section class="card scoreboard hidden" id="scoreCard">
+    <div class="innings-tag" id="inningsTag">1st Innings</div>
+    <div class="batting-team" id="battingTeam"></div>
+    <div class="big-score"><span id="bigRuns">0</span><small>/<span id="bigWkts">0</span></small></div>
+    <div class="score-meta">
+      <span class="pill">Overs <b id="metaOvers">0.0</b></span>
+      <span class="pill">Run Rate <b id="metaRR">0.00</b></span>
+      <span class="pill target hidden" id="pillTarget">Target <b id="metaTarget"></b></span>
+      <span class="pill target hidden" id="pillRRR">Req. RR <b id="metaRRR"></b></span>
+    </div>
+    <div class="need hidden" id="needLine"></div>
+  </section>
+
+  <!-- BATSMEN / BOWLER -->
+  <section class="card hidden" id="playersCard">
+    <h2>Batting</h2>
+    <table>
+      <thead><tr><th>Batsman</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
+      <tbody id="battingBody"></tbody>
+    </table>
+    <h2 style="margin-top:16px;">Bowling</h2>
+    <table>
+      <thead><tr><th>Bowler (this over)</th><th>O</th><th>R</th><th>W</th></tr></thead>
+      <tbody><tr>
+        <td><input class="name-edit" id="bowlerName" value="Bowler" maxlength="30" aria-label="Bowler name"></td>
+        <td id="bowlerOvers">0.0</td><td id="bowlerRuns">0</td><td id="bowlerWkts">0</td>
+      </tr></tbody>
+    </table>
+    <div style="margin-top:14px;">
+      <span class="over-label">This over</span>
+      <div class="over-chips" id="overChips"></div>
+    </div>
+  </section>
+
+  <!-- SCORING PAD -->
+  <section class="card hidden" id="padCard">
+    <h2>Score This Ball</h2>
+    <div class="pad" id="pad">
+      <button data-ball="0">0</button>
+      <button data-ball="1">1</button>
+      <button data-ball="2">2</button>
+      <button data-ball="3">3</button>
+      <button class="b-four" data-ball="4">4</button>
+      <button class="b-six" data-ball="6">6</button>
+      <button class="b-wicket" data-ball="W">Wicket</button>
+      <button class="b-extra" data-ball="WD">Wide</button>
+      <button class="b-extra" data-ball="NB">No Ball</button>
+    </div>
+    <div class="controls">
+      <button id="undoBtn">↩ Undo Last Ball</button>
+      <button id="breakBtn">Innings Break</button>
+      <button id="resetBtn" class="danger">Reset Match</button>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section class="card hidden" id="logCard">
+    <h2>Ball by Ball</h2>
+    <div class="log" id="log"></div>
+  </section>
+
+  <!-- TOURNAMENT STATS -->
+  <section class="card hidden" id="tournCard">
+    <h2>🏆 Tournament Stats</h2>
+    <div id="tournBody"></div>
+    <div class="controls" style="grid-template-columns:1fr 1fr;">
+      <button id="closeTournBtn">Close Stats</button>
+      <button id="resetTournBtn" class="danger">Reset Tournament</button>
+    </div>
+  </section>
+
+  <footer>Built by Ibrahim Khan • JavaScript portfolio project</footer>
+</div>
+
+<script>
+/* ================= ENGINE START (pure scoring logic) ================= */
+function newBatsman(name){ return {name:name, runs:0, balls:0, fours:0, sixes:0, out:false}; }
+
+function newInnings(battingIdx, bowlingIdx){
+  return {
+    battingIdx:battingIdx, bowlingIdx:bowlingIdx,
+    runs:0, wickets:0, legalBalls:0, extras:0, wides:0, noBalls:0,
+    striker:newBatsman('Batsman 1'), nonStriker:newBatsman('Batsman 2'),
+    dismissed:[], nextBatsmanNo:3,
+    bowlerName:'Bowler', bowlers:{},           // name -> {balls,runs,wickets}
+    thisOver:[], overJustCompleted:false, complete:false
+  };
+}
+
+function createMatch(teamA, teamB, oversPerInnings, batFirstIdx, tossWinnerIdx){
+  var batFirst = (batFirstIdx === 1) ? 1 : 0;
+  return {
+    id:'m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    teams:[teamA || 'Team A', teamB || 'Team B'],
+    oversPerInnings: Math.min(20, Math.max(1, oversPerInnings || 6)),
+    tossWinnerIdx: (tossWinnerIdx === 0 || tossWinnerIdx === 1) ? tossWinnerIdx : null,
+    inningsNo:1, target:null, firstInningsScore:null,
+    inn:newInnings(batFirst, 1 - batFirst),
+    finished:false, result:null, log:[]
+  };
+}
+
+function oversText(legalBalls){ return Math.floor(legalBalls/6) + '.' + (legalBalls%6); }
+function runRate(runs, legalBalls){ return legalBalls === 0 ? 0 : runs / (legalBalls/6); }
+
+function bowlerStats(inn){
+  if(!inn.bowlers[inn.bowlerName]) inn.bowlers[inn.bowlerName] = {balls:0, runs:0, wickets:0};
+  return inn.bowlers[inn.bowlerName];
+}
+function swapStrike(inn){ var t = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t; }
+
+function inningsOver(s){
+  var inn = s.inn;
+  if(inn.wickets >= 10) return true;
+  if(inn.legalBalls >= s.oversPerInnings * 6) return true;
+  if(s.inningsNo === 2 && s.target !== null && inn.runs >= s.target) return true;
+  return false;
+}
+
+function computeResult(s){
+  var inn = s.inn;
+  var chasing = s.teams[inn.battingIdx], defending = s.teams[inn.bowlingIdx];
+  if(inn.runs >= s.target){
+    var wktsLeft = 10 - inn.wickets;
+    var ballsLeft = s.oversPerInnings*6 - inn.legalBalls;
+    return {winner:chasing, margin:'won by ' + wktsLeft + (wktsLeft===1?' wicket':' wickets') +
+      (ballsLeft>0 ? ' (' + ballsLeft + (ballsLeft===1?' ball':' balls') + ' remaining)' : '')};
+  }
+  if(inn.runs === s.target - 1) return {winner:'Match Tied', margin:'scores level'};
+  var diff = (s.target - 1) - inn.runs;
+  return {winner:defending, margin:'won by ' + diff + (diff===1?' run':' runs')};
+}
+
+/* ev: '0'|'1'|'2'|'3'|'4'|'6'|'W'|'WD'|'NB'
+   Returns {overComplete, inningsComplete, matchComplete} */
+function applyBall(s, ev){
+  var inn = s.inn, out = {overComplete:false, inningsComplete:false, matchComplete:false};
+  if(s.finished || inn.complete) return out;
+  if(inn.overJustCompleted){ inn.thisOver = []; inn.overJustCompleted = false; }
+  var bowler = bowlerStats(inn);
+  var label = ev, legal = true;
+
+  if(ev === 'WD'){
+    legal = false; inn.runs += 1; inn.extras += 1; inn.wides += 1; bowler.runs += 1; label = 'Wd';
+  } else if(ev === 'NB'){
+    legal = false; inn.runs += 1; inn.extras += 1; inn.noBalls += 1; bowler.runs += 1;
+    inn.striker.balls += 1; label = 'Nb';
+  } else if(ev === 'W'){
+    inn.wickets += 1; inn.legalBalls += 1; bowler.balls += 1; bowler.wickets += 1;
+    inn.striker.balls += 1; inn.striker.out = true;
+    inn.dismissed.push(inn.striker);
+    if(inn.wickets < 10){
+      inn.striker = newBatsman('Batsman ' + inn.nextBatsmanNo);
+      inn.nextBatsmanNo += 1;
+    }
+    label = 'W';
+  } else {
+    var n = parseInt(ev, 10) || 0;
+    inn.runs += n; inn.legalBalls += 1; bowler.balls += 1; bowler.runs += n;
+    inn.striker.runs += n; inn.striker.balls += 1;
+    if(n === 4) inn.striker.fours += 1;
+    if(n === 6) inn.striker.sixes += 1;
+    if(n % 2 === 1) swapStrike(inn);
+    label = String(n);
+  }
+  inn.thisOver.push(label);
+  s.log.push({innings:s.inningsNo, over:oversText(inn.legalBalls), label:label,
+              score:inn.runs + '/' + inn.wickets});
+
+  if(inningsOver(s)){
+    inn.complete = true; out.inningsComplete = true;
+    if(s.inningsNo === 2){ s.finished = true; s.result = computeResult(s); out.matchComplete = true; }
+    return out;
+  }
+  if(legal && inn.legalBalls % 6 === 0){
+    swapStrike(inn);
+    inn.overJustCompleted = true;
+    out.overComplete = true;
+  }
+  return out;
+}
+
+/* Manual innings break: ends current innings (e.g. declaration / rain). */
+function endInnings(s){
+  var inn = s.inn;
+  if(s.finished || inn.complete) return {inningsComplete:false, matchComplete:false};
+  inn.complete = true;
+  if(s.inningsNo === 2){
+    s.finished = true; s.result = computeResult(s);
+    return {inningsComplete:true, matchComplete:true};
+  }
+  return {inningsComplete:true, matchComplete:false};
+}
+
+function startSecondInnings(s){
+  s.firstInningsData = collectInningsStats(s);
+  s.firstInningsScore = s.inn.runs + '/' + s.inn.wickets +
+    ' (' + oversText(s.inn.legalBalls) + ' ov)';
+  s.target = s.inn.runs + 1;
+  var bat = s.inn.bowlingIdx, bowl = s.inn.battingIdx;
+  s.inningsNo = 2;
+  s.inn = newInnings(bat, bowl);
+}
+/* ---- Tournament stats (pure) ---- */
+/* Snapshot of the current innings' player records, for saving to a tournament. */
+function collectInningsStats(s){
+  var inn = s.inn, batting = [], bowling = [];
+  var all = inn.dismissed.slice();
+  if(inn.wickets < 10){ all.push(inn.striker); all.push(inn.nonStriker); }
+  all.forEach(function(b){
+    if(b.balls > 0 || b.out){
+      batting.push({name:b.name, team:s.teams[inn.battingIdx], runs:b.runs, balls:b.balls,
+                    fours:b.fours, sixes:b.sixes, out:!!b.out});
+    }
+  });
+  Object.keys(inn.bowlers).forEach(function(name){
+    var bw = inn.bowlers[name];
+    if(bw.balls > 0){
+      bowling.push({name:name, team:s.teams[inn.bowlingIdx], balls:bw.balls,
+                    runs:bw.runs, wickets:bw.wickets});
+    }
+  });
+  return {batting:batting, bowling:bowling};
+}
+
+/* Full match record from a finished match state. */
+function matchRecord(s){
+  var first = s.firstInningsData || {batting:[], bowling:[]};
+  var second = collectInningsStats(s);
+  return {
+    id:s.id, date:new Date().toISOString(), teams:s.teams.slice(),
+    result:s.result ? (s.result.winner + ' ' + s.result.margin) : '',
+    batting:first.batting.concat(second.batting),
+    bowling:first.bowling.concat(second.bowling)
+  };
+}
+
+function playerKey(name){ return String(name || '').trim().toLowerCase(); }
+
+/* Aggregate saved match records into batting/bowling leaderboards + highlights.
+   A score of 100+ counts as a century (not also a fifty); 50-99 counts as a fifty. */
+function aggregateTournament(matches){
+  var bat = {}, bowl = {};
+  (matches || []).forEach(function(m){
+    var seenBat = {}, seenBowl = {};
+    (m.batting || []).forEach(function(b){
+      var k = playerKey(b.name); if(!k) return;
+      if(!bat[k]) bat[k] = {name:b.name, team:b.team, matches:0, innings:0, runs:0, balls:0,
+        hs:-1, hsNotOut:false, fifties:0, hundreds:0, fours:0, sixes:0, notOuts:0};
+      var p = bat[k];
+      p.team = b.team; p.innings += 1; p.runs += b.runs; p.balls += b.balls;
+      p.fours += b.fours || 0; p.sixes += b.sixes || 0;
+      if(!b.out) p.notOuts += 1;
+      if(b.runs > p.hs){ p.hs = b.runs; p.hsNotOut = !b.out; }
+      if(b.runs >= 100) p.hundreds += 1;
+      else if(b.runs >= 50) p.fifties += 1;
+      if(!seenBat[k]){ seenBat[k] = true; p.matches += 1; }
+    });
+    (m.bowling || []).forEach(function(b){
+      var k = playerKey(b.name); if(!k) return;
+      if(!bowl[k]) bowl[k] = {name:b.name, team:b.team, matches:0, balls:0, runs:0,
+        wickets:0, bestW:-1, bestR:0};
+      var p = bowl[k];
+      p.team = b.team; p.balls += b.balls; p.runs += b.runs; p.wickets += b.wickets;
+      if(b.wickets > p.bestW || (b.wickets === p.bestW && b.runs < p.bestR)){
+        p.bestW = b.wickets; p.bestR = b.runs;
+      }
+      if(!seenBowl[k]){ seenBowl[k] = true; p.matches += 1; }
+    });
+  });
+  var batting = Object.keys(bat).map(function(k){ return bat[k]; })
+    .sort(function(a, b){ return b.runs - a.runs || b.hs - a.hs || b.sixes - a.sixes; });
+  var bowling = Object.keys(bowl).map(function(k){ return bowl[k]; })
+    .sort(function(a, b){ return b.wickets - a.wickets || a.runs - b.runs; });
+  function topBy(list, field){
+    var best = null;
+    list.forEach(function(p){ if(p[field] > 0 && (!best || p[field] > best[field])) best = p; });
+    return best;
+  }
+  return {
+    matches:(matches || []).length, batting:batting, bowling:bowling,
+    highlights:{
+      mostRuns: batting.length && batting[0].runs > 0 ? batting[0] : null,
+      mostWickets: bowling.length && bowling[0].wickets > 0 ? bowling[0] : null,
+      mostFifties: topBy(batting, 'fifties'),
+      mostHundreds: topBy(batting, 'hundreds')
+    }
+  };
+}
+/* ================= ENGINE END ================= */
+
+/* ================= UI ================= */
+var state = null, undoStack = [];
+function $(id){ return document.getElementById(id); }
+function esc(t){ return String(t).replace(/[&<>"]/g, function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+$('startBtn').addEventListener('click', function(){
+  var toss = $('tossSelect').value;
+  state = createMatch(
+    $('teamA').value.trim(), $('teamB').value.trim(),
+    parseInt($('oversInput').value, 10),
+    parseInt($('batFirstSelect').value, 10),
+    toss === '' ? null : parseInt(toss, 10)
+  );
+  undoStack = [];
+  $('setupCard').classList.add('hidden');
+  ['scoreCard','playersCard','padCard','logCard'].forEach(function(id){ $(id).classList.remove('hidden'); });
+  $('resultCard').classList.add('hidden');
+  render();
+});
+
+$('pad').addEventListener('click', function(e){
+  var btn = e.target.closest('button[data-ball]');
+  if(!btn || !state || state.finished || state.inn.complete) return;
+  undoStack.push(JSON.stringify(state));
+  var res = applyBall(state, btn.getAttribute('data-ball'));
+  render();
+  if(res.overComplete){
+    var b = $('bowlerName'); b.focus(); b.select();
+  }
+});
+
+$('undoBtn').addEventListener('click', function(){
+  if(!undoStack.length) return;
+  state = JSON.parse(undoStack.pop());
+  render();
+});
+
+$('breakBtn').addEventListener('click', function(){
+  if(!state || state.finished) return;
+  if(!state.inn.complete) endInnings(state);
+  if(state.inningsNo === 1 && !state.finished){
+    startSecondInnings(state);
+    undoStack = [];
+  }
+  render();
+});
+
+$('resetBtn').addEventListener('click', function(){
+  state = null; undoStack = [];
+  ['scoreCard','playersCard','padCard','logCard','resultCard'].forEach(function(id){
+    $(id).classList.add('hidden'); });
+  $('setupCard').classList.remove('hidden');
+});
+
+/* ---- Tournament storage + panel ---- */
+var TOURN_KEY = 'tapeBallTournamentV1';
+function loadTournament(){
+  try{
+    var raw = localStorage.getItem(TOURN_KEY);
+    var data = raw ? JSON.parse(raw) : null;
+    return (data && Array.isArray(data.matches)) ? data : {matches:[]};
+  }catch(e){ return {matches:[]}; }
+}
+function storeTournament(data){
+  try{ localStorage.setItem(TOURN_KEY, JSON.stringify(data)); }catch(e){}
+}
+function currentMatchSaved(){
+  if(!state) return false;
+  return loadTournament().matches.some(function(m){ return m.id === state.id; });
+}
+function updateSaveBtn(){
+  var btn = $('saveTournBtn');
+  var saved = currentMatchSaved();
+  btn.disabled = saved;
+  btn.textContent = saved ? '✓ Saved to Tournament' : '🏆 Save Match to Tournament';
+}
+
+$('saveTournBtn').addEventListener('click', function(){
+  if(!state || !state.finished) return;
+  var data = loadTournament();
+  var rec = matchRecord(state);
+  var idx = -1;
+  data.matches.forEach(function(m, i){ if(m.id === rec.id) idx = i; });
+  if(idx >= 0) data.matches[idx] = rec; else data.matches.push(rec);
+  storeTournament(data);
+  updateSaveBtn();
+  renderTournament();
+  $('tournCard').classList.remove('hidden');
+  $('tournCard').scrollIntoView({behavior:'smooth', block:'start'});
+});
+
+function openTournament(){
+  renderTournament();
+  $('tournCard').classList.remove('hidden');
+  $('tournCard').scrollIntoView({behavior:'smooth', block:'start'});
+}
+$('viewTournBtnSetup').addEventListener('click', openTournament);
+$('viewTournBtnResult').addEventListener('click', openTournament);
+$('closeTournBtn').addEventListener('click', function(){
+  $('tournCard').classList.add('hidden');
+});
+$('resetTournBtn').addEventListener('click', function(){
+  if(!window.confirm('Reset the whole tournament? All saved match stats will be deleted.')) return;
+  try{ localStorage.removeItem(TOURN_KEY); }catch(e){}
+  renderTournament();
+  updateSaveBtn();
+});
+
+function hlCard(label, player, value){
+  return '<div class="hl"><div class="hl-label">' + label + '</div>' +
+    '<div class="hl-name">' + (player ? esc(player.name) : '—') + '</div>' +
+    '<div class="hl-value">' + (player ? esc(value) : 'No record yet') + '</div></div>';
+}
+
+function renderTournament(){
+  var agg = aggregateTournament(loadTournament().matches);
+  var body = $('tournBody');
+  if(!agg.matches){
+    body.innerHTML = '<p class="empty-note">No matches saved yet.<br>' +
+      'Finish a match and tap <b>“Save Match to Tournament”</b> — most runs, ' +
+      'most wickets, fifties and centuries will build up here match by match.</p>';
+    return;
+  }
+  var h = agg.highlights;
+  var html = '<p class="tourn-meta">' + agg.matches +
+    (agg.matches === 1 ? ' match' : ' matches') + ' saved in this tournament.</p>';
+  html += '<div class="highlights">' +
+    hlCard('🏏 Most Runs', h.mostRuns, h.mostRuns ? h.mostRuns.runs + ' runs' : '') +
+    hlCard('🎯 Most Wickets', h.mostWickets, h.mostWickets ? h.mostWickets.wickets + ' wickets' : '') +
+    hlCard('⭐ Most Fifties', h.mostFifties, h.mostFifties ? h.mostFifties.fifties + ' × 50' : '') +
+    hlCard('💯 Most Centuries', h.mostHundreds, h.mostHundreds ? h.mostHundreds.hundreds + ' × 100' : '') +
+    '</div>';
+
+  html += '<h2>Most Runs</h2><div class="table-wrap"><table><thead><tr>' +
+    '<th>Player</th><th>Mat</th><th>Runs</th><th>HS</th><th>50s</th><th>100s</th>' +
+    '<th>4s</th><th>6s</th><th>SR</th></tr></thead><tbody>';
+  html += agg.batting.map(function(p, i){
+    var sr = p.balls ? (p.runs / p.balls * 100).toFixed(1) : '0.0';
+    return '<tr><td><span class="rank-badge">' + (i + 1) + '</span>' + esc(p.name) +
+      '</td><td>' + p.matches + '</td><td><b>' + p.runs + '</b></td><td>' +
+      p.hs + (p.hsNotOut ? '*' : '') + '</td><td>' + p.fifties + '</td><td>' + p.hundreds +
+      '</td><td>' + p.fours + '</td><td>' + p.sixes + '</td><td>' + sr + '</td></tr>';
+  }).join('') || '<tr><td colspan="9" class="empty-note">No batting records yet.</td></tr>';
+  html += '</tbody></table></div>';
+
+  html += '<h2 style="margin-top:16px;">Most Wickets</h2><div class="table-wrap"><table><thead><tr>' +
+    '<th>Bowler</th><th>Mat</th><th>Overs</th><th>Wkts</th><th>Best</th><th>Runs</th><th>Econ</th>' +
+    '</tr></thead><tbody>';
+  html += agg.bowling.map(function(p, i){
+    var econ = p.balls ? (p.runs / (p.balls / 6)).toFixed(2) : '0.00';
+    return '<tr><td><span class="rank-badge">' + (i + 1) + '</span>' + esc(p.name) +
+      '</td><td>' + p.matches + '</td><td>' + oversText(p.balls) + '</td><td><b>' + p.wickets +
+      '</b></td><td>' + p.bestW + '/' + p.bestR + '</td><td>' + p.runs + '</td><td>' + econ +
+      '</td></tr>';
+  }).join('') || '<tr><td colspan="7" class="empty-note">No bowling records yet.</td></tr>';
+  html += '</tbody></table></div>';
+  body.innerHTML = html;
+}
+
+$('bowlerName').addEventListener('change', function(){
+  if(!state) return;
+  state.inn.bowlerName = this.value.trim() || 'Bowler';
+  render();
+});
+
+function batsmanRow(b, isStriker, editable){
+  var sr = b.balls ? (b.runs / b.balls * 100).toFixed(1) : '0.0';
+  var nameCell = editable
+    ? '<input class="name-edit" data-role="' + (isStriker ? 'striker' : 'nonStriker') +
+      '" value="' + esc(b.name) + '" maxlength="30" aria-label="Batsman name">' +
+      (isStriker ? ' <span class="striker-dot">*</span>' : '')
+    : esc(b.name) + (b.out ? ' <span style="color:var(--red)">out</span>' : '');
+  return '<tr' + (b.out ? ' class="out-row"' : '') + '><td>' + nameCell + '</td><td>' + b.runs +
+    '</td><td>' + b.balls + '</td><td>' + b.fours + '</td><td>' + b.sixes + '</td><td>' + sr + '</td></tr>';
+}
+
+function render(){
+  if(!state) return;
+  var inn = state.inn;
+  $('inningsTag').textContent = state.inningsNo === 1 ? '1st Innings' : '2nd Innings';
+  $('battingTeam').textContent = state.teams[inn.battingIdx];
+  $('bigRuns').textContent = inn.runs;
+  $('bigWkts').textContent = inn.wickets;
+  $('metaOvers').textContent = oversText(inn.legalBalls) + ' / ' + state.oversPerInnings;
+  $('metaRR').textContent = runRate(inn.runs, inn.legalBalls).toFixed(2);
+
+  var chasing = state.inningsNo === 2 && state.target !== null;
+  $('pillTarget').classList.toggle('hidden', !chasing);
+  $('pillRRR').classList.toggle('hidden', !chasing);
+  $('needLine').classList.toggle('hidden', !chasing || state.finished);
+  if(chasing){
+    $('metaTarget').textContent = state.target;
+    var ballsLeft = state.oversPerInnings*6 - inn.legalBalls;
+    var need = state.target - inn.runs;
+    $('metaRRR').textContent = ballsLeft > 0 && need > 0 ? (need / (ballsLeft/6)).toFixed(2) : '—';
+    if(!state.finished){
+      $('needLine').textContent = state.teams[inn.battingIdx] + ' need ' + need +
+        (need === 1 ? ' run' : ' runs') + ' off ' + ballsLeft + (ballsLeft === 1 ? ' ball' : ' balls');
+    }
+  }
+
+  var rows = inn.dismissed.map(function(b){ return batsmanRow(b, false, false); }).join('');
+  if(inn.wickets < 10){
+    rows += batsmanRow(inn.striker, true, true) + batsmanRow(inn.nonStriker, false, true);
+  }
+  $('battingBody').innerHTML = rows;
+  Array.prototype.forEach.call(document.querySelectorAll('.name-edit[data-role]'), function(input){
+    input.addEventListener('change', function(){
+      state.inn[this.getAttribute('data-role')].name = this.value.trim() || 'Batsman';
+      render();
+    });
+  });
+
+  var bowler = bowlerStats(inn);
+  if(document.activeElement !== $('bowlerName')) $('bowlerName').value = inn.bowlerName;
+  $('bowlerOvers').textContent = oversText(bowler.balls);
+  $('bowlerRuns').textContent = bowler.runs;
+  $('bowlerWkts').textContent = bowler.wickets;
+
+  $('overChips').innerHTML = inn.thisOver.length
+    ? inn.thisOver.map(function(l){
+        var cls = l === '4' ? ' four' : l === '6' ? ' six' : l === 'W' ? ' wicket'
+          : (l === 'Wd' || l === 'Nb') ? ' extra' : '';
+        return '<span class="chip' + cls + '">' + l + '</span>';
+      }).join('')
+    : '<span style="color:var(--muted);font-size:14px;">New over — first ball coming up</span>';
+
+  var padOff = state.finished || inn.complete;
+  Array.prototype.forEach.call(document.querySelectorAll('#pad button'), function(b){ b.disabled = padOff; });
+  $('undoBtn').disabled = !undoStack.length;
+  $('breakBtn').disabled = state.finished;
+  $('breakBtn').textContent = state.inningsNo === 1
+    ? (inn.complete ? 'Start 2nd Innings' : 'Innings Break')
+    : 'End Match';
+
+  $('log').innerHTML = state.log.slice().reverse().map(function(e){
+    return '<div><b>Inn ' + e.innings + ' • ' + e.over + '</b> — ' + e.label +
+      ' &nbsp;(' + e.score + ')</div>';
+  }).join('') || '<div>No balls bowled yet.</div>';
+
+  if(state.finished && state.result){
+    $('resultCard').classList.remove('hidden');
+    $('resultWinner').textContent = state.result.winner;
+    $('resultMargin').textContent = state.result.margin;
+    $('resultSummary').innerHTML =
+      esc(state.teams[inn.bowlingIdx]) + ' ' + esc(state.firstInningsScore || '') + '<br>' +
+      esc(state.teams[inn.battingIdx]) + ' ' + inn.runs + '/' + inn.wickets +
+      ' (' + oversText(inn.legalBalls) + ' ov)';
+    updateSaveBtn();
+    $('resultCard').scrollIntoView({behavior:'smooth', block:'center'});
+  } else {
+    $('resultCard').classList.add('hidden');
+  }
+}
+</script>
+</body>
+</html>
