@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice Generator — Ibrahim Khan</title>
+<meta name="description" content="Create professional invoices in seconds: line items, discount, tax, multi-currency, print to PDF, saved invoice history.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel2: #16213a; --line: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #f59e0b; --accent2: #d97706;
+    --green: #22c55e; --red: #ef4444; --blue: #38bdf8;
+  }
+  body { font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  header { padding: 20px 24px 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 26px; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .summary { display: flex; gap: 12px; flex-wrap: wrap; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; min-width: 130px; }
+  .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .stat .value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+  .stat.paid .value { color: var(--green); }
+  .stat.unpaid .value { color: var(--accent); }
+  main { display: grid; grid-template-columns: 460px 1fr; gap: 20px; padding: 16px 24px 32px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin-bottom: 20px; }
+  .card h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--accent); margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea, select {
+    width: 100%; background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 8px; padding: 9px 11px; font-size: 14px; outline: none; font-family: inherit;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 56px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .item-row { display: grid; grid-template-columns: 1fr 64px 96px 36px; gap: 8px; margin-bottom: 8px; align-items: end; }
+  .item-row .amt { font-size: 13px; color: var(--muted); text-align: right; padding-bottom: 10px; }
+  button { cursor: pointer; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; padding: 10px 16px; font-family: inherit; }
+  .btn-accent { background: var(--accent); color: #1a1205; }
+  .btn-accent:hover { background: var(--accent2); color: #fff; }
+  .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: transparent; border: 1px solid var(--line); color: var(--red); padding: 8px 0; width: 36px; }
+  .btn-danger:hover { border-color: var(--red); }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .totals { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 12px; font-size: 14px; }
+  .totals .trow { display: flex; justify-content: space-between; padding: 3px 0; color: var(--muted); }
+  .totals .trow.grand { color: var(--text); font-size: 19px; font-weight: 800; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+  .saved-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .saved-item:last-child { border-bottom: none; }
+  .saved-item .meta { font-size: 13px; }
+  .saved-item .meta b { font-size: 14px; }
+  .saved-item .meta span { color: var(--muted); display: block; margin-top: 1px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; text-transform: uppercase; letter-spacing: .6px; }
+  .badge.paid { background: rgba(34,197,94,.15); color: var(--green); border: 1px solid var(--green); }
+  .badge.unpaid { background: rgba(245,158,11,.12); color: var(--accent); border: 1px solid var(--accent); }
+  .saved-btns { display: flex; gap: 6px; align-items: center; }
+  .saved-btns button { padding: 6px 10px; font-size: 12px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
+  /* Invoice preview */
+  .preview-wrap { position: sticky; top: 16px; }
+  .invoice { background: #fff; color: #1e293b; border-radius: 14px; padding: 44px 48px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .invoice .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid var(--accent); padding-bottom: 20px; }
+  .invoice .brand { font-size: 26px; font-weight: 800; color: #0f172a; }
+  .invoice .brand small { display: block; font-size: 13px; font-weight: 600; color: var(--accent2); letter-spacing: 1.5px; text-transform: uppercase; margin-top: 2px; }
+  .invoice .inv-title { text-align: right; }
+  .invoice .inv-title .big { font-size: 34px; font-weight: 800; letter-spacing: 3px; color: #0f172a; }
+  .invoice .inv-title .num { color: #64748b; font-size: 14px; margin-top: 2px; }
+  .invoice .status-pill { display: inline-block; margin-top: 8px; }
+  .invoice .parties { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; padding: 24px 0; }
+  .invoice .party h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.4px; color: #94a3b8; margin-bottom: 6px; }
+  .invoice .party .name { font-weight: 700; font-size: 15px; color: #0f172a; }
+  .invoice .party p { font-size: 13.5px; color: #475569; line-height: 1.55; white-space: pre-line; }
+  .invoice table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  .invoice th { background: #0f172a; color: #fff; text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; padding: 11px 14px; }
+  .invoice th.r, .invoice td.r { text-align: right; }
+  .invoice td { padding: 12px 14px; font-size: 14px; border-bottom: 1px solid #e2e8f0; color: #334155; }
+  .invoice .sum { margin-left: auto; width: 300px; margin-top: 18px; font-size: 14px; }
+  .invoice .sum .srow { display: flex; justify-content: space-between; padding: 5px 0; color: #475569; }
+  .invoice .sum .srow.grand { background: #0f172a; color: #fff; font-weight: 800; font-size: 17px; padding: 12px 14px; border-radius: 9px; margin-top: 10px; }
+  .invoice .notes { margin-top: 30px; border-top: 1px solid #e2e8f0; padding-top: 16px; }
+  .invoice .notes h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.4px; color: #94a3b8; margin-bottom: 6px; }
+  .invoice .notes p { font-size: 13.5px; color: #475569; white-space: pre-line; line-height: 1.6; }
+  .invoice .thanks { margin-top: 26px; text-align: center; color: #94a3b8; font-size: 13px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 24px 28px; }
+  @media (max-width: 1020px) {
+    main { grid-template-columns: 1fr; }
+    .preview-wrap { position: static; }
+    .invoice { padding: 28px 22px; }
+    .invoice .parties { grid-template-columns: 1fr; }
+    .invoice .sum { width: 100%; }
+  }
+  @media print {
+    body { background: #fff; }
+    header, .form-col, footer, .no-print { display: none !important; }
+    main { display: block; padding: 0; }
+    .preview-wrap { position: static; }
+    .invoice { box-shadow: none; border-radius: 0; padding: 24px 8px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Invoice <span>Generator</span></h1>
+    <p>Create a professional invoice, print it or save as PDF.</p>
+  </div>
+  <div class="summary">
+    <div class="stat"><div class="label">Total Invoiced</div><div class="value" id="sumTotal">$0.00</div></div>
+    <div class="stat paid"><div class="label">Paid</div><div class="value" id="sumPaid">$0.00</div></div>
+    <div class="stat unpaid"><div class="label">Unpaid</div><div class="value" id="sumUnpaid">$0.00</div></div>
+  </div>
+</header>
+
+<main>
+  <div class="form-col">
+    <div class="card">
+      <h2>From (You)</h2>
+      <label>Your name</label>
+      <input id="fromName" value="Ibrahim Khan">
+      <label>Title / business</label>
+      <input id="fromTitle" value="Full-Stack Developer">
+      <div class="row2">
+        <div><label>Email</label><input id="fromEmail" value="ibbikhan1010@gmail.com"></div>
+        <div><label>Location</label><input id="fromLocation" value="Peshawar, Pakistan"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Bill To (Client)</h2>
+      <label>Client name</label>
+      <input id="clientName" placeholder="e.g. John Smith">
+      <label>Client email</label>
+      <input id="clientEmail" placeholder="client@example.com">
+      <label>Client address</label>
+      <textarea id="clientAddress" placeholder="Street, City, Country"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>Invoice Details</h2>
+      <div class="row3">
+        <div><label>Invoice #</label><input id="invNumber" value="INV-001"></div>
+        <div><label>Issue date</label><input id="issueDate" type="date"></div>
+        <div><label>Due date</label><input id="dueDate" type="date"></div>
+      </div>
+      <div class="row3">
+        <div><label>Currency</label>
+          <select id="currency">
+            <option value="USD" selected>USD ($)</option>
+            <option value="PKR">PKR (Rs)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+          </select>
+        </div>
+        <div><label>Discount %</label><input id="discount" type="number" min="0" max="100" step="0.5" value="0"></div>
+        <div><label>Tax %</label><input id="tax" type="number" min="0" max="100" step="0.5" value="0"></div>
+      </div>
+      <label>Status</label>
+      <select id="status">
+        <option value="unpaid" selected>Unpaid</option>
+        <option value="paid">Paid</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <h2>Line Items</h2>
+      <div id="items"></div>
+      <button class="btn-ghost" id="addItem" type="button">+ Add item</button>
+      <div class="totals">
+        <div class="trow"><span>Subtotal</span><span id="tSubtotal">$0.00</span></div>
+        <div class="trow"><span id="tDiscountLabel">Discount (0%)</span><span id="tDiscount">-$0.00</span></div>
+        <div class="trow"><span id="tTaxLabel">Tax (0%)</span><span id="tTax">$0.00</span></div>
+        <div class="trow grand"><span>Total</span><span id="tTotal">$0.00</span></div>
+      </div>
+      <label>Notes</label>
+      <textarea id="notes" placeholder="Payment terms, bank details, thank-you note...">Payment due within 14 days. Thank you for your business!</textarea>
+      <div class="actions">
+        <button class="btn-accent" id="printBtn" type="button">🖨 Print / Save PDF</button>
+        <button class="btn-ghost" id="saveBtn" type="button">💾 Save Invoice</button>
+        <button class="btn-ghost" id="newBtn" type="button">New</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Saved Invoices</h2>
+      <div id="savedList"><p class="empty">No saved invoices yet. Fill the form and press “Save Invoice”.</p></div>
+    </div>
+  </div>
+
+  <div class="preview-wrap">
+    <div class="invoice" id="invoicePreview">
+      <div class="top">
+        <div class="brand"><span id="pFromName">Ibrahim Khan</span><small id="pFromTitle">Full-Stack Developer</small></div>
+        <div class="inv-title">
+          <div class="big">INVOICE</div>
+          <div class="num" id="pNumber">INV-001</div>
+          <span class="badge unpaid status-pill" id="pStatus">Unpaid</span>
+        </div>
+      </div>
+      <div class="parties">
+        <div class="party">
+          <h3>From</h3>
+          <div class="name" id="pFromName2">Ibrahim Khan</div>
+          <p id="pFromDetails">ibbikhan1010@gmail.com
+Peshawar, Pakistan</p>
+        </div>
+        <div class="party">
+          <h3>Bill To</h3>
+          <div class="name" id="pClientName">Client Name</div>
+          <p id="pClientDetails"></p>
+        </div>
+        <div class="party">
+          <h3>Dates</h3>
+          <p id="pDates"></p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
+        <tbody id="pItems"></tbody>
+      </table>
+      <div class="sum">
+        <div class="srow"><span>Subtotal</span><span id="pSubtotal">$0.00</span></div>
+        <div class="srow" id="pDiscountRow"><span id="pDiscountLabel">Discount</span><span id="pDiscount">-$0.00</span></div>
+        <div class="srow" id="pTaxRow"><span id="pTaxLabel">Tax</span><span id="pTax">$0.00</span></div>
+        <div class="srow grand"><span>Total Due</span><span id="pTotal">$0.00</span></div>
+      </div>
+      <div class="notes" id="pNotesWrap">
+        <h3>Notes</h3>
+        <p id="pNotes"></p>
+      </div>
+      <div class="thanks">Thank you for your business!</div>
+    </div>
+  </div>
+</main>
+<footer>Built by Ibrahim Khan — Full-Stack Developer · Invoices are saved only in your browser.</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const STORE_KEY = "invoiceGeneratorV1";
+const SYMBOLS = { USD: "$", PKR: "Rs ", EUR: "€", GBP: "£" };
+
+let items = [{ desc: "Website maintenance — monthly", qty: 1, rate: 50 }];
+let editingId = null;
+
+function money(amount, currency) {
+  const sym = SYMBOLS[currency] || "$";
+  const n = Number(amount) || 0;
+  return sym + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function computeTotals(list, discountPct, taxPct) {
+  const subtotal = list.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.rate) || 0), 0);
+  const discount = subtotal * (Number(discountPct) || 0) / 100;
+  const tax = (subtotal - discount) * (Number(taxPct) || 0) / 100;
+  const total = subtotal - discount + tax;
+  const r2 = n => Math.round(n * 100) / 100;
+  return { subtotal: r2(subtotal), discount: r2(discount), tax: r2(tax), total: r2(total) };
+}
+function nextInvoiceNumber(saved) {
+  let max = 0;
+  saved.forEach(inv => {
+    const m = String(inv.number || "").match(/(\d+)\s*$/);
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  });
+  return "INV-" + String(max + 1).padStart(3, "0");
+}
+function loadSaved() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch (e) { return []; }
+}
+function storeSaved(list) { localStorage.setItem(STORE_KEY, JSON.stringify(list)); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function fmtDate(v) {
+  if (!v) return "—";
+  const d = new Date(v + "T00:00:00");
+  return isNaN(d) ? v : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function renderItems() {
+  const cur = $("currency").value;
+  $("items").innerHTML = items.map((it, i) => `
+    <div class="item-row">
+      <div><label>${i === 0 ? "Description" : ""}</label><input data-i="${i}" data-f="desc" value="${esc(it.desc)}" placeholder="Service description"></div>
+      <div><label>${i === 0 ? "Qty" : ""}</label><input data-i="${i}" data-f="qty" type="number" min="0" step="any" value="${it.qty}"></div>
+      <div><label>${i === 0 ? "Rate" : ""}</label><input data-i="${i}" data-f="rate" type="number" min="0" step="any" value="${it.rate}"></div>
+      <button class="btn-danger" type="button" data-del="${i}" title="Remove item">✕</button>
+    </div>`).join("");
+  $("items").querySelectorAll("input").forEach(inp => {
+    inp.addEventListener("input", () => {
+      const i = Number(inp.dataset.i), f = inp.dataset.f;
+      items[i][f] = f === "desc" ? inp.value : Number(inp.value);
+      renderPreview();
+    });
+  });
+  $("items").querySelectorAll("[data-del]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      items.splice(Number(btn.dataset.del), 1);
+      if (!items.length) items = [{ desc: "", qty: 1, rate: 0 }];
+      renderItems(); renderPreview();
+    });
+  });
+}
+
+function currentInvoice() {
+  return {
+    id: editingId || ("inv-" + Date.now()),
+    number: $("invNumber").value.trim() || "INV-001",
+    fromName: $("fromName").value, fromTitle: $("fromTitle").value,
+    fromEmail: $("fromEmail").value, fromLocation: $("fromLocation").value,
+    clientName: $("clientName").value, clientEmail: $("clientEmail").value,
+    clientAddress: $("clientAddress").value,
+    issueDate: $("issueDate").value, dueDate: $("dueDate").value,
+    currency: $("currency").value,
+    discount: Number($("discount").value) || 0,
+    tax: Number($("tax").value) || 0,
+    status: $("status").value,
+    notes: $("notes").value,
+    items: items.map(it => ({ desc: it.desc, qty: Number(it.qty) || 0, rate: Number(it.rate) || 0 }))
+  };
+}
+
+function renderPreview() {
+  const inv = currentInvoice();
+  const cur = inv.currency;
+  const t = computeTotals(inv.items, inv.discount, inv.tax);
+  $("pFromName").textContent = inv.fromName || "Your Name";
+  $("pFromTitle").textContent = inv.fromTitle || "";
+  $("pFromName2").textContent = inv.fromName || "Your Name";
+  $("pFromDetails").textContent = [inv.fromEmail, inv.fromLocation].filter(Boolean).join("\n");
+  $("pClientName").textContent = inv.clientName || "Client Name";
+  $("pClientDetails").textContent = [inv.clientEmail, inv.clientAddress].filter(Boolean).join("\n");
+  $("pNumber").textContent = inv.number;
+  const st = $("pStatus");
+  st.textContent = inv.status === "paid" ? "Paid" : "Unpaid";
+  st.className = "badge status-pill " + inv.status;
+  $("pDates").textContent = "Issued: " + fmtDate(inv.issueDate) + "\nDue: " + fmtDate(inv.dueDate);
+  $("pItems").innerHTML = inv.items.map(it => `
+    <tr><td>${esc(it.desc) || "—"}</td><td class="r">${it.qty}</td>
+    <td class="r">${money(it.rate, cur)}</td><td class="r">${money(it.qty * it.rate, cur)}</td></tr>`).join("");
+  $("pSubtotal").textContent = money(t.subtotal, cur);
+  $("pDiscountLabel").textContent = "Discount (" + inv.discount + "%)";
+  $("pDiscount").textContent = "-" + money(t.discount, cur);
+  $("pDiscountRow").style.display = inv.discount > 0 ? "flex" : "none";
+  $("pTaxLabel").textContent = "Tax (" + inv.tax + "%)";
+  $("pTax").textContent = money(t.tax, cur);
+  $("pTaxRow").style.display = inv.tax > 0 ? "flex" : "none";
+  $("pTotal").textContent = money(t.total, cur);
+  $("pNotes").textContent = inv.notes;
+  $("pNotesWrap").style.display = inv.notes.trim() ? "block" : "none";
+  $("tSubtotal").textContent = money(t.subtotal, cur);
+  $("tDiscountLabel").textContent = "Discount (" + inv.discount + "%)";
+  $("tDiscount").textContent = "-" + money(t.discount, cur);
+  $("tTaxLabel").textContent = "Tax (" + inv.tax + "%)";
+  $("tTax").textContent = money(t.tax, cur);
+  $("tTotal").textContent = money(t.total, cur);
+}
+
+function renderSaved() {
+  const saved = loadSaved();
+  const list = $("savedList");
+  if (!saved.length) {
+    list.innerHTML = '<p class="empty">No saved invoices yet. Fill the form and press “Save Invoice”.</p>';
+  } else {
+    list.innerHTML = saved.slice().reverse().map(inv => {
+      const t = computeTotals(inv.items, inv.discount, inv.tax);
+      return `<div class="saved-item">
+        <div class="meta"><b>${esc(inv.number)}</b> · ${money(t.total, inv.currency)}
+          <span>${esc(inv.clientName || "No client")} · ${fmtDate(inv.issueDate)}</span></div>
+        <div class="saved-btns">
+          <span class="badge ${inv.status}">${inv.status}</span>
+          <button class="btn-ghost" data-load="${inv.id}">Load</button>
+          <button class="btn-ghost" data-toggle="${inv.id}">${inv.status === "paid" ? "Mark unpaid" : "Mark paid"}</button>
+          <button class="btn-danger" data-remove="${inv.id}" title="Delete">✕</button>
+        </div></div>`;
+    }).join("");
+    list.querySelectorAll("[data-load]").forEach(b => b.addEventListener("click", () => loadInvoice(b.dataset.load)));
+    list.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => toggleStatus(b.dataset.toggle)));
+    list.querySelectorAll("[data-remove]").forEach(b => b.addEventListener("click", () => removeInvoice(b.dataset.remove)));
+  }
+  const byCur = {};
+  saved.forEach(inv => {
+    const t = computeTotals(inv.items, inv.discount, inv.tax);
+    byCur[inv.currency] = byCur[inv.currency] || { total: 0, paid: 0, unpaid: 0 };
+    byCur[inv.currency].total += t.total;
+    byCur[inv.currency][inv.status === "paid" ? "paid" : "unpaid"] += t.total;
+  });
+  const curs = Object.keys(byCur);
+  const show = key => curs.length ? curs.map(c => money(byCur[c][key], c)).join(" · ") : money(0, "USD");
+  $("sumTotal").textContent = show("total");
+  $("sumPaid").textContent = show("paid");
+  $("sumUnpaid").textContent = show("unpaid");
+}
+
+function loadInvoice(id) {
+  const inv = loadSaved().find(x => x.id === id);
+  if (!inv) return;
+  editingId = inv.id;
+  $("invNumber").value = inv.number;
+  $("fromName").value = inv.fromName; $("fromTitle").value = inv.fromTitle;
+  $("fromEmail").value = inv.fromEmail; $("fromLocation").value = inv.fromLocation;
+  $("clientName").value = inv.clientName; $("clientEmail").value = inv.clientEmail;
+  $("clientAddress").value = inv.clientAddress;
+  $("issueDate").value = inv.issueDate; $("dueDate").value = inv.dueDate;
+  $("currency").value = inv.currency; $("discount").value = inv.discount;
+  $("tax").value = inv.tax; $("status").value = inv.status; $("notes").value = inv.notes;
+  items = inv.items.length ? inv.items.map(it => ({ ...it })) : [{ desc: "", qty: 1, rate: 0 }];
+  renderItems(); renderPreview();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function toggleStatus(id) {
+  const saved = loadSaved();
+  const inv = saved.find(x => x.id === id);
+  if (!inv) return;
+  inv.status = inv.status === "paid" ? "unpaid" : "paid";
+  storeSaved(saved);
+  if (editingId === id) { $("status").value = inv.status; renderPreview(); }
+  renderSaved();
+}
+function removeInvoice(id) {
+  if (!confirm("Delete this saved invoice?")) return;
+  storeSaved(loadSaved().filter(x => x.id !== id));
+  if (editingId === id) editingId = null;
+  renderSaved();
+}
+function saveInvoice() {
+  const inv = currentInvoice();
+  const saved = loadSaved();
+  const idx = saved.findIndex(x => x.id === inv.id);
+  if (idx >= 0) saved[idx] = inv; else saved.push(inv);
+  storeSaved(saved);
+  editingId = inv.id;
+  renderSaved();
+  $("saveBtn").textContent = "✓ Saved";
+  setTimeout(() => { $("saveBtn").textContent = "💾 Save Invoice"; }, 1600);
+}
+function newInvoice() {
+  editingId = null;
+  $("invNumber").value = nextInvoiceNumber(loadSaved());
+  $("clientName").value = ""; $("clientEmail").value = ""; $("clientAddress").value = "";
+  $("discount").value = 0; $("tax").value = 0; $("status").value = "unpaid";
+  items = [{ desc: "", qty: 1, rate: 0 }];
+  setDates();
+  renderItems(); renderPreview();
+}
+function setDates() {
+  const today = new Date();
+  const due = new Date(today.getTime() + 14 * 24 * 3600 * 1000);
+  const iso = d => d.toISOString().slice(0, 10);
+  $("issueDate").value = iso(today);
+  $("dueDate").value = iso(due);
+}
+
+["fromName","fromTitle","fromEmail","fromLocation","clientName","clientEmail","clientAddress",
+ "invNumber","issueDate","dueDate","currency","discount","tax","status","notes"]
+ .forEach(id => $(id).addEventListener("input", renderPreview));
+$("currency").addEventListener("change", () => { renderItems(); renderPreview(); });
+$("addItem").addEventListener("click", () => { items.push({ desc: "", qty: 1, rate: 0 }); renderItems(); renderPreview(); });
+$("saveBtn").addEventListener("click", saveInvoice);
+$("newBtn").addEventListener("click", newInvoice);
+$("printBtn").addEventListener("click", () => window.print());
+
+$("invNumber").value = nextInvoiceNumber(loadSaved());
+setDates();
+renderItems();
+renderPreview();
+renderSaved();
+</script>
+</body>
+</html>
